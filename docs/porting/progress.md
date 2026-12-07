@@ -1,5 +1,16 @@
 # 移植作業進捗ログ
 
+## 2026-12-08 — 公開ページ（GitHub Pages）
+
+- [x] `site/` に公開ページを作成（index.html、アイコン、スクリーンショット、操作動画）。
+  外部のフォントやスクリプトは読まない。ダウンロードボタンは GitHub API で最新リリースの DMG に差し替える（取れなければリリースページ）
+  - スクリーンショットと動画は一時 HOME（初期設定 + タブ表示）で撮影。見本のファイルは自作。
+    動画は ScreenCaptureKit で Ohrin のウィンドウだけを録画（約 26 秒、1280×920、2.5 MB）
+  - 合成したキー入力（CGEvent を pid へ送る）では Shift／Option 付きの矢印が選択にならない（実キーボードは未確認）。
+    動画の矩形選択はメニューの「矩形範囲選択開始」で行った
+- [x] `.github/workflows/pages.yml` で `site/` を Pages に公開。`site/` だけの変更では macOS の CI を動かさない
+  - 申し送り: Settings → Pages の Source を「GitHub Actions」にしてから push する
+
 ## 2026-11-24 — Ohrin のアイコン
 
 - [x] アプリのアイコンを Ohrin 用（ノートに桜とりんご）に差し替え。元画像は `sakura_mac/resources/AppIcon.png`

@@ -11,7 +11,10 @@ on:
   push:
     branches: [main]
     tags: ['v*']
+    # 公開ページだけの変更ではビルドしない（pages.yml が受け持つ）
+    paths-ignore: ['site/**', '.github/workflows/pages.yml']
   pull_request:
+    paths-ignore: ['site/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:

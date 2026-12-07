@@ -2,6 +2,8 @@
 
 サクラエディタの非公式 macOS 移植版です。Windows 用テキストエディタ [サクラエディタ](https://github.com/sakura-editor/sakura) を macOS で動かします。
 
+**公開ページ: <https://naitsuku.github.io/ohrin/>**
+
 > [!IMPORTANT]
 > これはサクラエディタの公式版ではありません。Sakura Editor Organization とは関係がなく、承認も受けていません。
 > **Mac 版の不具合や要望は、このリポジトリの [Issues](https://github.com/naitsuku/ohrin/issues) へお寄せください。**

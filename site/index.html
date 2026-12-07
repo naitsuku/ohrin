@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ohrin（桜林）— サクラエディタの非公式 macOS 移植版</title>
+<meta name="description" content="Ohrin は、Windows 用テキストエディタ「サクラエディタ」を macOS で動かす非公式の移植版です。本家の編集エンジンをそのまま使い、Ctrl を Cmd に置き換えたキー操作で使えます。">
+<meta property="og:title" content="Ohrin（桜林）">
+<meta property="og:description" content="サクラエディタの非公式 macOS 移植版。本家の編集エンジンをそのまま Mac で。">
+<meta property="og:image" content="https://naitsuku.github.io/ohrin/icon.png">
+<meta property="og:type" content="website">
+<link rel="icon" type="image/png" href="favicon.png">
+<style>
+:root {
+  --bg: #fdfbf8;
+  --surface: #ffffff;
+  --text: #2b2a2e;
+  --muted: #6b6870;
+  --line: #ebe6e3;
+  --sakura: #e7709b;
+  --sakura-deep: #c94a7a;
+  --sakura-soft: #fbe3ec;
+  --ringo: #5c9a3c;
+  --ringo-soft: #e6f4dc;
+  --note-bg: #fff7e8;
+  --note-line: #f0d9a8;
+  --hero-grad: linear-gradient(135deg, #fbe0ea 0%, #fdf2ea 50%, #e4f4d9 100%);
+  --shadow: 0 1px 2px rgba(40, 30, 40, .06), 0 8px 24px rgba(40, 30, 40, .06);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #18171a;
+    --surface: #222024;
+    --text: #ecebee;
+    --muted: #a9a5ad;
+    --line: #34313a;
+    --sakura: #f08fb3;
+    --sakura-deep: #f3a3c1;
+    --sakura-soft: #3a2630;
+    --ringo: #9ccf7c;
+    --ringo-soft: #26331f;
+    --note-bg: #2d2719;
+    --note-line: #57492a;
+    --hero-grad: linear-gradient(135deg, #36242d 0%, #26222a 50%, #233024 100%);
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .25);
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", sans-serif;
+  font-size: 16px;
+  line-height: 1.8;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--sakura-deep); }
+a:hover { text-decoration-thickness: 2px; }
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: .88em;
+  background: var(--sakura-soft);
+  padding: .1em .35em;
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+}
+.wrap { max-width: 960px; margin: 0 auto; padding: 0 20px; }
+
+/* ---- ヘッダー ---- */
+.site-header {
+  position: sticky; top: 0; z-index: 10;
+  background: color-mix(in srgb, var(--bg) 86%, transparent);
+  backdrop-filter: saturate(160%) blur(12px);
+  -webkit-backdrop-filter: saturate(160%) blur(12px);
+  border-bottom: 1px solid var(--line);
+}
+.site-header .wrap { display: flex; align-items: center; gap: 16px; height: 56px; }
+.brand { display: flex; align-items: center; gap: 8px; color: var(--text); text-decoration: none; font-weight: 700; }
+.brand img { width: 28px; height: 28px; }
+.site-header nav { margin-left: auto; display: flex; gap: 18px; font-size: 14px; }
+.site-header nav a { color: var(--muted); text-decoration: none; }
+.site-header nav a:hover { color: var(--text); }
+
+/* ---- ヒーロー ---- */
+.hero { background: var(--hero-grad); border-bottom: 1px solid var(--line); }
+.hero .wrap { display: grid; grid-template-columns: 1fr auto; gap: 40px; align-items: center; padding-top: 64px; padding-bottom: 64px; }
+.hero h1 { margin: 0; font-size: 56px; line-height: 1.1; letter-spacing: -.01em; }
+.hero .reading { margin: 6px 0 20px; color: var(--muted); font-size: 18px; }
+.hero .lead { margin: 0 0 8px; font-size: 22px; font-weight: 700; line-height: 1.5; }
+.hero .sub { margin: 0 0 28px; color: var(--muted); max-width: 34em; }
+.hero-icon { width: 240px; height: 240px; filter: drop-shadow(0 18px 30px rgba(120, 60, 90, .22)); }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 12px 22px; border-radius: 999px;
+  font-weight: 700; text-decoration: none; font-size: 16px;
+  border: 1px solid transparent;
+}
+.btn-primary { background: var(--sakura-deep); color: #fff; box-shadow: var(--shadow); }
+.btn-primary:hover { filter: brightness(1.06); }
+@media (prefers-color-scheme: dark) { .btn-primary { color: #2a1520; } }
+.btn-secondary { background: var(--surface); color: var(--text); border-color: var(--line); }
+.meta { margin-top: 14px; font-size: 14px; color: var(--muted); }
+.meta span + span::before { content: "・"; }
+
+/* ---- 本文 ---- */
+section { padding: 64px 0; border-bottom: 1px solid var(--line); }
+section:last-of-type { border-bottom: 0; }
+h2 { font-size: 28px; margin: 0 0 8px; line-height: 1.4; }
+h2 + .section-lead { margin: 0 0 32px; color: var(--muted); }
+h3 { font-size: 18px; margin: 0 0 6px; line-height: 1.5; }
+
+.notice {
+  margin: 32px auto 0; max-width: 960px;
+  background: var(--note-bg); border: 1px solid var(--note-line);
+  border-radius: 12px; padding: 16px 20px; font-size: 15px;
+}
+.notice strong { display: block; margin-bottom: 2px; }
+
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.card {
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: 14px; padding: 20px; box-shadow: var(--shadow);
+}
+.card p { margin: 0; color: var(--muted); font-size: 15px; }
+.card .mark {
+  display: inline-grid; place-items: center;
+  width: 36px; height: 36px; border-radius: 10px; margin-bottom: 12px;
+  background: var(--sakura-soft); color: var(--sakura-deep); font-weight: 700;
+}
+.card:nth-child(even) .mark { background: var(--ringo-soft); color: var(--ringo); }
+
+.showcase { padding: 40px 0 0; border-bottom: 0; }
+figure { margin: 0; }
+.shot img, .shot video {
+  display: block; width: 100%; height: auto;
+  border-radius: 12px; border: 1px solid var(--line);
+  box-shadow: 0 2px 6px rgba(40, 30, 40, .08), 0 24px 48px rgba(40, 30, 40, .12);
+  background: var(--surface);
+}
+.shot figcaption { margin-top: 12px; color: var(--muted); font-size: 14px; text-align: center; }
+.demo { margin-top: 48px; }
+.demo h3 { margin-bottom: 12px; }
+
+ol.steps { counter-reset: step; list-style: none; padding: 0; margin: 0; display: grid; gap: 16px; }
+ol.steps li {
+  counter-increment: step; position: relative;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+  padding: 18px 20px 18px 68px;
+}
+ol.steps li::before {
+  content: counter(step); position: absolute; left: 20px; top: 18px;
+  width: 32px; height: 32px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--sakura-deep); color: #fff; font-weight: 700;
+}
+@media (prefers-color-scheme: dark) { ol.steps li::before { color: #2a1520; } }
+ol.steps p { margin: 0; color: var(--muted); font-size: 15px; }
+
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
+ul.plain { margin: 0; padding-left: 1.2em; }
+ul.plain li { margin: 4px 0; }
+
+.origin { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 8px; }
+.origin .kanji { font-size: 40px; font-weight: 700; line-height: 1.2; margin-bottom: 6px; }
+.origin .card:nth-child(1) .kanji { color: var(--sakura-deep); }
+.origin .card:nth-child(2) .kanji { color: var(--ringo); }
+.origin .card:nth-child(3) .kanji { font-size: 28px; padding: 6px 0; }
+.en { margin-top: 24px; color: var(--muted); font-size: 15px; font-style: italic; }
+
+footer { padding: 40px 0 56px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); }
+footer .links { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 12px; }
+footer p { margin: 6px 0; }
+
+@media (max-width: 760px) {
+  .site-header nav { display: none; }
+  .hero .wrap { grid-template-columns: 1fr; gap: 24px; padding-top: 40px; padding-bottom: 48px; text-align: center; }
+  .hero-icon { width: 160px; height: 160px; order: -1; margin: 0 auto; }
+  .hero h1 { font-size: 44px; }
+  .hero .lead { font-size: 19px; }
+  .hero .sub { margin-left: auto; margin-right: auto; }
+  .actions { justify-content: center; }
+  section { padding: 48px 0; }
+  .grid, .origin, .two-col { grid-template-columns: 1fr; }
+  .notice { margin: 24px 16px 0; }
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="favicon.png" alt="" width="28" height="28">Ohrin</a>
+    <nav aria-label="ページ内の移動">
+      <a href="#features">特徴</a>
+      <a href="#install">インストール</a>
+      <a href="#origin">名前の由来</a>
+      <a href="https://github.com/naitsuku/ohrin">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <div class="hero">
+    <div class="wrap">
+      <div>
+        <h1>Ohrin</h1>
+        <p class="reading">桜林・おうりん</p>
+        <p class="lead">サクラエディタを、Mac に植え替えました。</p>
+        <p class="sub">Windows で長く使われてきたテキストエディタ <a href="https://github.com/sakura-editor/sakura">サクラエディタ</a> を、macOS で動かす非公式の移植版です。</p>
+        <div class="actions">
+          <a class="btn btn-primary" id="download" href="https://github.com/naitsuku/ohrin/releases/latest">ダウンロード（DMG）</a>
+          <a class="btn btn-secondary" href="https://github.com/naitsuku/ohrin">GitHub で見る</a>
+        </div>
+        <p class="meta"><span id="version">最新版はリリースページから</span><span>macOS 13.3 以降</span><span>Apple Silicon</span><span>無料（zlib License）</span></p>
+      </div>
+      <img class="hero-icon" src="icon.png" alt="Ohrin のアイコン。ノートに桜の花とりんご" width="240" height="240">
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="notice" role="note">
+      <strong>これはサクラエディタの公式版ではありません。</strong>
+      Sakura Editor Organization とは関係がなく、承認も受けていません。Ohrin の不具合や要望は
+      <a href="https://github.com/naitsuku/ohrin/issues">Ohrin の Issues</a> へお寄せください。サクラエディタ本家へは報告しないでください。
+    </div>
+  </div>
+
+  <section class="showcase" aria-label="画面">
+    <div class="wrap">
+      <figure class="shot">
+        <img src="images/screenshot.jpg" width="1600" height="1152" loading="lazy"
+          alt="Ohrin の編集画面。タブで 2 つのファイルを開き、C++ のソースを日本語のコメント付きで色分け表示している">
+        <figcaption>タブ表示、行番号とルーラー、C++ の色分け。日本語もそのまま扱えます。</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="wrap">
+      <h2>特徴</h2>
+      <p class="section-lead">見た目より先に、編集の手ざわりが同じであることを大切にしています。</p>
+      <div class="grid">
+        <div class="card">
+          <div class="mark" aria-hidden="true">桜</div>
+          <h3>本家と同じ編集エンジン</h3>
+          <p>折り返し、禁則、矩形選択、検索・置換、Grep、アウトライン解析、タグジャンプは、サクラエディタ本体のコードがそのまま動いています。</p>
+        </div>
+        <div class="card">
+          <div class="mark" aria-hidden="true">⌘</div>
+          <h3>Ctrl を Cmd に</h3>
+          <p>キー操作は Windows 版の Ctrl を Cmd に置き換えたものです。手が覚えている操作を、そのまま Mac で使えます。</p>
+        </div>
+        <div class="card">
+          <div class="mark" aria-hidden="true">設</div>
+          <h3>設定画面もそのまま</h3>
+          <p>共通設定とタイプ別設定の画面は Windows 版と同じ構成です。設定は ini ファイルに保存されます。</p>
+        </div>
+        <div class="card">
+          <div class="mark" aria-hidden="true">JS</div>
+          <h3>マクロ</h3>
+          <p>キーボードマクロと JavaScript マクロに対応します。JavaScript は macOS の JavaScriptCore で動きます。</p>
+        </div>
+        <div class="card">
+          <div class="mark" aria-hidden="true">印</div>
+          <h3>印刷と印刷プレビュー</h3>
+          <p>印刷プレビューも本家と同じです。印刷するときは macOS の印刷パネルを使います。</p>
+        </div>
+        <div class="card">
+          <div class="mark" aria-hidden="true">林</div>
+          <h3>Mac の作法にも合わせて</h3>
+          <p>開く・保存・フォント選択は macOS 標準のパネル。日本語入力、タブ表示、複数ウィンドウにも対応します。</p>
+        </div>
+      </div>
+      <figure class="shot demo">
+        <h3>動かすとこんな感じ</h3>
+        <video src="images/demo.mp4" poster="images/demo-poster.jpg" width="1280" height="920" autoplay muted loop playsinline controls preload="metadata"
+          aria-label="Ohrin の操作動画。行を追加すると自動でインデントされ、矩形選択で列をまとめて選び、検索で一致したところがすべて色分けされる"></video>
+        <figcaption>行を追加（自動インデント）→ 矩形選択 → 検索（一致したところをすべて色分け）</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="install">
+    <div class="wrap">
+      <h2>インストール</h2>
+      <p class="section-lead">Apple の公証を受けていないため、初回だけ起動の許可が必要です。</p>
+      <ol class="steps">
+        <li>
+          <h3>DMG をダウンロード</h3>
+          <p><a href="https://github.com/naitsuku/ohrin/releases/latest">リリースページ</a>から <code>Ohrin-&lt;版&gt;.dmg</code> をダウンロードします。同じページの <code>.sha256</code> で中身を確かめられます。</p>
+        </li>
+        <li>
+          <h3>アプリケーションフォルダーへコピー</h3>
+          <p>DMG を開き、<code>Ohrin.app</code> を「アプリケーション」フォルダーへドラッグします。</p>
+        </li>
+        <li>
+          <h3>初回起動を許可する</h3>
+          <p>「開発元を確認できない」旨の警告が出たら、「システム設定」→「プライバシーとセキュリティ」の下にある「このまま開く」を押してください。</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="requirements">
+    <div class="wrap two-col">
+      <div>
+        <h2>動作環境</h2>
+        <ul class="plain">
+          <li>macOS 13.3 以降</li>
+          <li>Apple Silicon（M1 以降）の Mac</li>
+          <li>開発と確認は macOS 26 で行っています</li>
+        </ul>
+      </div>
+      <div>
+        <h2>まだできないこと</h2>
+        <ul class="plain">
+          <li>PPA マクロ、VBScript マクロ、WSH</li>
+          <li>Migemo（ローマ字検索）、英語・中国語の UI、HTML ヘルプ</li>
+          <li>外部コマンド（ctags でのタグファイル作成、DIFF など）</li>
+        </ul>
+        <p class="meta">既知の問題は <a href="https://github.com/naitsuku/ohrin/blob/main/docs/porting/issues.md">issues.md</a> にまとめています。</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="origin">
+    <div class="wrap">
+      <h2>名前の由来</h2>
+      <p class="section-lead">Ohrin（桜林／おうりん）は、サクラエディタを macOS へ移植したこのアプリの名前です。</p>
+      <div class="origin">
+        <div class="card">
+          <div class="kanji">桜</div>
+          <p>元になった <a href="https://github.com/sakura-editor/sakura">サクラエディタ</a> から一字をもらいました。</p>
+        </div>
+        <div class="card">
+          <div class="kanji">林</div>
+          <p>桜を一本、別の土地に植え替えると、やがて林になります。Windows で育ったエディタを Mac に植え替え、根付いてほしいという願いを込めています。</p>
+        </div>
+        <div class="card">
+          <div class="kanji">おうりん</div>
+          <p>「桜林」を音読みすると、青森生まれのりんごの品種「王林」と同じ響きになります。桜とりんご（Mac）が一つの名前で出会うように、と付けました。</p>
+        </div>
+      </div>
+      <p class="en">Ohrin (桜林, “cherry grove”) is an unofficial macOS port of Sakura Editor, a Japanese text editor for Windows. “Sakura” comes from the original editor; “grove” stands for a tree replanted in new soil. Read aloud, 桜林 sounds like “Ōrin”, a Japanese apple variety — a nod to the Mac.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="links">
+      <a href="https://github.com/naitsuku/ohrin">ソースコード</a>
+      <a href="https://github.com/naitsuku/ohrin/releases">リリース</a>
+      <a href="https://github.com/naitsuku/ohrin/blob/main/CHANGELOG-mac.md">変更履歴</a>
+      <a href="https://github.com/naitsuku/ohrin/issues">不具合・要望</a>
+      <a href="https://github.com/sakura-editor/sakura">サクラエディタ本家</a>
+    </div>
+    <p>Ohrin は zlib License のもとで公開しています。サクラエディタ本体の著作権は Sakura Editor Organization に、macOS 移植部分の著作権は naitsuku にあります。
+      同梱している Onigmo と bregonig のライセンスは <a href="https://github.com/naitsuku/ohrin/blob/main/THIRD_PARTY_NOTICES.txt">THIRD_PARTY_NOTICES.txt</a> にあります。</p>
+    <p>サクラエディタを長年開発・公開してきた Sakura Editor Organization と、すべてのコントリビューターに感謝します。</p>
+  </div>
+</footer>
+
+<script>
+// 最新リリースの版と DMG への直リンクを入れる（取れなければリリースページへのリンクのまま）
+(async () => {
+  try {
+    const res = await fetch("https://api.github.com/repos/naitsuku/ohrin/releases/latest", { headers: { Accept: "application/vnd.github+json" } });
+    if (!res.ok) return;
+    const release = await res.json();
+    const dmg = (release.assets || []).find(a => a.name.endsWith(".dmg"));
+    if (release.tag_name) document.getElementById("version").textContent = "最新版 " + release.tag_name;
+    if (dmg) document.getElementById("download").href = dmg.browser_download_url;
+  } catch (_) { /* オフラインなど。静的なリンクのまま */ }
+})();
+</script>
+</body>
+</html>
